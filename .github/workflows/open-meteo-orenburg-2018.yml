@@ -1,0 +1,28 @@
+name: Open-Meteo Orenburg 2018 holdout
+on:
+  push:
+    branches: [experiment/open-meteo-orenburg-2018]
+    paths: ['.github/workflows/open-meteo-orenburg-2018.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Retrieve public ERA5 archive
+        run: |
+          mkdir -p out
+          curl --fail --retry 2 --max-time 90 -G 'https://archive-api.open-meteo.com/v1/archive' \
+            --data-urlencode 'latitude=51.77' --data-urlencode 'longitude=55.1' \
+            --data-urlencode 'start_date=2017-12-20' --data-urlencode 'end_date=2018-12-31' \
+            --data-urlencode 'daily=temperature_2m_mean,precipitation_sum,cloud_cover_mean,relative_humidity_2m_mean,surface_pressure_mean,wind_speed_10m_mean' \
+            --data-urlencode 'wind_speed_unit=ms' --data-urlencode 'timezone=GMT' --data-urlencode 'models=era5' \
+            -o out/open_meteo_2018.json
+          python -c 'import json; d=json.load(open("out/open_meteo_2018.json")); assert len(d["daily"]["time"]) >= 365; print(d["daily_units"])'
+          cd out && sha256sum open_meteo_2018.json > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: open-meteo-orenburg-2018
+          path: out/
+          retention-days: 1
